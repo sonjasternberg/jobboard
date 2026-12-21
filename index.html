@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jobsuche</title>
+<style>
+:root {
+  --bg: #f6f0e7;
+  --panel: #efe6da;
+  --card: #fffdf9;
+  --ink: #2f2629;
+  --muted: #8b7e77;
+  --line: #e7dccd;
+  --burgundy: #7c2d3c;
+  --burgundy-soft: #f4e4e5;
+  --blue: #9dbdd8;
+  --blue-soft: #e5eef6;
+  --blue-ink: #33597a;
+  --sand: #ece2d3;
+  --radius: 14px;
+  --shadow: 0 1px 2px rgba(60, 40, 30, .05), 0 4px 14px rgba(60, 40, 30, .05);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); }
+body { font: 14px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+a { color: inherit; }
+button { font: inherit; color: inherit; cursor: pointer; }
+
+/* Kopf */
+header { padding: 22px 24px 6px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+h1 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -.01em; }
+h1 span { color: var(--burgundy); }
+.meta { color: var(--muted); font-size: 13px; }
+
+/* Werkzeugleiste */
+.bar { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 92%, transparent);
+  backdrop-filter: blur(8px); padding: 10px 24px 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  border-bottom: 1px solid var(--line); }
+.search { flex: 1 1 220px; max-width: 340px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--card); font: inherit; outline: none; }
+.search:focus { border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-soft); }
+.pill { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 6px 12px; font-size: 13px;
+  white-space: nowrap; transition: background .15s, border-color .15s; }
+.pill:hover { border-color: var(--blue); }
+.pill.on { background: var(--burgundy); border-color: var(--burgundy); color: #fff; }
+.sep { width: 1px; height: 22px; background: var(--line); margin: 0 2px; }
+select.pill { appearance: none; padding-right: 26px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: calc(100% - 14px) 52%, calc(100% - 9px) 52%; background-size: 5px 5px; background-repeat: no-repeat; }
+.tracks { display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* Board */
+.board { display: flex; gap: 14px; padding: 16px 24px 40px; overflow-x: auto; scroll-snap-type: x mandatory; align-items: flex-start; }
+.col { flex: 0 0 min(340px, 86vw); scroll-snap-align: start; background: var(--panel); border-radius: 18px; padding: 10px;
+  min-height: 140px; transition: background .15s, outline-color .15s; outline: 2px dashed transparent; outline-offset: -4px; }
+.col.drop { background: var(--blue-soft); outline-color: var(--blue); }
+.col h2 { margin: 4px 6px 10px; font-size: 13px; font-weight: 650; text-transform: uppercase; letter-spacing: .06em;
+  color: var(--muted); display: flex; justify-content: space-between; }
+.col h2 b { color: var(--ink); background: var(--card); border-radius: 999px; padding: 0 9px; font-weight: 600; letter-spacing: 0; }
+.col.hidden-col { display: none; }
+.empty { color: var(--muted); font-size: 13px; text-align: center; padding: 18px 8px; }
+
+/* Sync */
+.sync { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--sand); display: inline-block; }
+.dot.ok { background: #8fb39a; } .dot.busy { background: var(--blue); } .dot.err { background: var(--burgundy); }
+.setup { display: none; margin: 4px 24px 10px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: var(--shadow); padding: 16px 18px; max-width: 560px; }
+.setup.show { display: block; }
+.setup h3 { margin: 0 0 4px; font-size: 15px; }
+.setup p { margin: 4px 0 10px; color: #5d5250; font-size: 13px; }
+.setup label { display: block; font-size: 12px; color: var(--muted); margin: 8px 0 3px; }
+.setup input { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; font: inherit; background: var(--bg); }
+.setup .row { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.setup a { color: var(--blue-ink); }
+.msg { margin-top: 8px; font-size: 12.5px; color: var(--burgundy); }
+.reasons { display: none; flex-wrap: wrap; gap: 5px; margin-top: 8px; padding: 8px; background: var(--burgundy-soft); border-radius: 10px; }
+.card.asking .reasons { display: flex; }
+.reasons span { width: 100%; font-size: 12px; color: var(--burgundy); font-weight: 600; }
+.reasons button { border: 1px solid #e6c9cc; background: var(--card); border-radius: 999px; padding: 3px 10px; font-size: 12px; }
+.reasons button:hover { border-color: var(--burgundy); }
+.why { font-size: 11.5px; color: var(--burgundy); margin-top: 6px; }
+
+/* Karte */
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
+  padding: 14px 14px 10px; margin-bottom: 10px; cursor: grab; transition: transform .12s, box-shadow .12s; }
+.card:hover { box-shadow: 0 2px 4px rgba(60,40,30,.06), 0 10px 24px rgba(60,40,30,.08); }
+.card.dragging { opacity: .5; transform: rotate(1deg); }
+.top { display: flex; gap: 10px; align-items: flex-start; }
+.score { flex: 0 0 auto; width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center;
+  font-weight: 700; font-size: 15px; }
+.s-hi { background: var(--burgundy); color: #fff; }
+.s-mid { background: var(--blue-soft); color: var(--blue-ink); }
+.s-lo { background: var(--sand); color: var(--muted); }
+.head { min-width: 0; flex: 1; }
+.track { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 999px; margin-bottom: 4px; }
+.title { display: block; font-weight: 650; font-size: 15px; line-height: 1.3; text-decoration: none; color: var(--ink); }
+.title:hover { color: var(--burgundy); }
+.company { color: var(--muted); font-size: 13px; margin-top: 2px; }
+.new { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .05em; color: var(--burgundy);
+  background: var(--burgundy-soft); border-radius: 6px; padding: 0 6px; margin-left: 6px; vertical-align: 2px; }
+.about { color: #5d5250; font-size: 13px; margin: 8px 0 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.facts { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; color: #5d5250; font-size: 12px; }
+.facts span::before { content: "•"; color: var(--blue); margin-right: 6px; }
+.facts span:first-child::before { content: "⌖"; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px; }
+.chip { font-size: 11.5px; padding: 2px 9px; border-radius: 999px; }
+.pro { background: var(--blue-soft); color: var(--blue-ink); }
+.pro::before { content: "✓ "; }
+.con { background: var(--burgundy-soft); color: var(--burgundy); }
+.con::before { content: "– "; }
+.tasks { margin: 9px 0 0; padding-left: 18px; font-size: 12.5px; color: #4a3f3f; }
+.tasks li { margin: 2px 0; }
+.tasks li::marker { color: var(--blue); }
+.deadline { display: inline-block; margin-top: 9px; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 8px;
+  background: var(--sand); color: var(--ink); }
+.deadline.soon { background: var(--burgundy-soft); color: var(--burgundy); }
+.deadline.over { background: transparent; color: var(--muted); text-decoration: line-through; font-weight: 400; }
+.actions { display: flex; gap: 6px; margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.act { border: 1px solid var(--line); background: transparent; border-radius: 9px; padding: 4px 10px; font-size: 12.5px; }
+.act:hover { background: var(--bg); }
+.act.main { background: var(--burgundy); border-color: var(--burgundy); color: #fff; }
+.act.main:hover { background: #6a2533; }
+.act.ghost { margin-left: auto; color: var(--muted); border-color: transparent; }
+.details { display: none; margin-top: 8px; font-size: 12px; color: #5d5250; background: var(--bg); border-radius: 10px; padding: 8px 10px; }
+.card.open .details { display: block; }
+.details ul { margin: 4px 0; padding-left: 16px; }
+.details .links { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; }
+.details .links a { color: var(--blue-ink); }
+.warn { color: var(--burgundy); }
+
+@media (max-width: 640px) {
+  header, .bar { padding-left: 14px; padding-right: 14px; }
+  .board { padding: 12px 14px 32px; }
+  .search { max-width: none; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Jobsuche<span>.</span></h1>
+  <div class="meta" id="meta">0 Jobs · aktualisiert –</div>
+  <div class="sync"><span class="dot" id="dot"></span><span id="syncText">nur auf diesem Gerät</span>
+    <button class="pill" id="gear">Sync einrichten</button></div>
+</header>
+<section class="setup" id="setup">
+  <h3>Mit GitHub synchronisieren</h3>
+  <p>Dann sind Handy und Laptop gleich, und der tägliche Scan lernt aus deinem „Passt nicht“.
+    Pro Gerät einmal eintragen – bleibt nur in diesem Browser gespeichert.</p>
+  <label for="repo">Repository</label>
+  <input id="repo" placeholder="name/repository" autocomplete="off" spellcheck="false">
+  <label for="token">GitHub-Schlüssel (Fine-grained token, nur dieses Repo, „Contents: Read and write“)</label>
+  <input id="token" type="password" placeholder="github_pat_…" autocomplete="off" spellcheck="false">
+  <p><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Schlüssel bei GitHub erstellen ↗</a></p>
+  <div class="row">
+    <button class="act main" id="connect">Verbinden</button>
+    <button class="act" id="disconnect">Trennen</button>
+    <button class="act" id="closeSetup">Schließen</button>
+  </div>
+  <div class="msg" id="setupMsg"></div>
+</section>
+<div class="bar">
+  <input class="search" id="q" type="search" placeholder="Suchen: Titel, Firma, Ort, Thema …">
+  <div class="tracks" id="tracks"></div>
+  <span class="sep"></span>
+  <select class="pill" id="sort">
+    <option value="score">Sortiert nach Score</option>
+    <option value="deadline">nach Frist</option>
+    <option value="new">neueste zuerst</option>
+  </select>
+  <button class="pill" id="remote">Remote/Hybrid</button>
+  <button class="pill" id="fresh">Neu seit gestern</button>
+  <button class="pill" id="showHidden">Ausgeblendete zeigen</button>
+</div>
+<main class="board" id="board"></main>
+
+<script>
+let JOBS = null;
+const COLS = [
+  { key: "neu", label: "Neu" },
+  { key: "interessant", label: "Gemerkt" },
+  { key: "beworben", label: "Beworben" },
+  { key: "Gespräch", label: "Gespräch" },
+  { key: "Absage", label: "Absage" },
+  { key: "passt nicht", label: "Ausgeblendet", hidden: true },
+];
+const REASONS = [["technisch", "Zu technisch"], ["senior", "Zu senior"], ["thema", "Thema passt nicht"],
+                 ["ort", "Ort"], ["firma", "Firma"], ["sonstiges", "Sonstiges"]];
+const REASON_LABEL = Object.fromEntries(REASONS);
+const TRACK_TONES = ["#e5eef6", "#f4e4e5", "#ece2d3", "#e4ece2", "#ece6f1", "#f6e7dc"];
+const KEY = "jobsuche-status", CFG = "jobsuche-sync";
+const state = { q: "", track: "", sort: "score", remote: false, fresh: false, showHidden: false };
+
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const today = new Date(); today.setHours(0, 0, 0, 0);
+const isoDays = iso => Math.round((new Date(iso + "T00:00:00") - today) / 864e5);
+const fmt = iso => { const [y, m, d] = (iso || "").split("-"); return d ? `${d}.${m}.${y.slice(2)}` : ""; };
+let latest = "", tracks = [];
+const tone = t => TRACK_TONES[tracks.indexOf(t) % TRACK_TONES.length];
+
+// ---------- Status: lokal + optional GitHub (status.json im Branch "data")
+function loadLocal() {
+  const raw = JSON.parse(localStorage.getItem(KEY) || "{}"), out = {};
+  for (const [id, v] of Object.entries(raw)) out[id] = typeof v === "string" ? { s: v, t: 0 } : v;  // altes Format
+  return out;
+}
+let status = loadLocal();
+const st = id => (status[id] && status[id].s) || "neu";
+const saveLocal = () => localStorage.setItem(KEY, JSON.stringify(status));
+let cfg = JSON.parse(localStorage.getItem(CFG) || "null");
+
+function setSync(kind, text) { $("#dot").className = "dot " + kind; $("#syncText").textContent = text; }
+
+async function gh(path, opts = {}) {
+  const r = await fetch(`https://api.github.com/repos/${cfg.repo}/${path}`, {
+    ...opts, headers: { Authorization: `Bearer ${cfg.token}`, Accept: "application/vnd.github+json",
+                        "X-GitHub-Api-Version": "2022-11-28", ...(opts.headers || {}) } })
+    .catch(() => { throw new Error("offline – Änderungen werden später gespeichert"); });
+  return check(r);
+}
+function check(r) {
+  if (!r.ok && ![404, 409, 422].includes(r.status)) {  // 409/422: Stand veraltet → neu versuchen
+    const msg = r.status === 401 ? "Schlüssel ungültig oder abgelaufen" : r.status === 403 ? "Schlüssel darf das nicht (Contents: Read and write?)" : `GitHub-Fehler ${r.status}`;
+    const e = new Error(msg); e.status = r.status; throw e;
+  }
+  return r;
+}
+const b64decode = b64 => new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\n/g, "")), c => c.charCodeAt(0)));
+function b64encode(str) {
+  const bytes = new TextEncoder().encode(str); let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+async function readRemoteStatus() {
+  const r = await gh("contents/status.json?ref=data");
+  if (r.status === 404) return { data: {}, sha: null };
+  const j = await r.json();
+  return { data: JSON.parse(b64decode(j.content) || "{}"), sha: j.sha };
+}
+function merge(a, b) {  // neuester Klick gewinnt
+  const out = { ...a };
+  for (const [id, v] of Object.entries(b)) if (!out[id] || (v.t || 0) > (out[id].t || 0)) out[id] = v;
+  return out;
+}
+let pushTimer = null, pushing = false;
+function schedulePush() { if (!cfg) return; clearTimeout(pushTimer); pushTimer = setTimeout(push, 700); setSync("busy", "speichere …"); }
+async function push() {
+  if (pushing) { schedulePush(); return; }
+  pushing = true;
+  try {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const remote = await readRemoteStatus();
+      status = merge(remote.data, status); saveLocal();
+      const body = { message: "Status aus dem Board", branch: "data",
+                     content: b64encode(JSON.stringify(status, null, 0)), ...(remote.sha ? { sha: remote.sha } : {}) };
+      const r = await gh("contents/status.json", { method: "PUT", body: JSON.stringify(body) });
+      if (r.ok) { setSync("ok", "synchron"); return; }
+      if (r.status === 404) throw new Error("Branch „data“ fehlt – läuft nach dem nächsten Scan");
+    }
+    throw new Error("Speichern kollidiert – bitte neu laden");
+  } catch (e) { setSync("err", e.message); }
+  finally { pushing = false; render(); }
+}
+async function pull() {
+  if (!cfg) return;
+  setSync("busy", "lade …");
+  try {
+    if (!JOBS) {
+      const r = await gh("contents/board.json?ref=data", { headers: { Accept: "application/vnd.github.raw+json" } });
+      if (r.status === 404) throw new Error("Noch keine Daten – nach dem nächsten Scan da");
+      const data = await r.json();
+      JOBS = data.jobs; $("#meta").textContent = `${JOBS.length} Jobs · aktualisiert ${data.updated}`;
+      init();
+    }
+    const remote = await readRemoteStatus();
+    const before = JSON.stringify(status);
+    const merged = merge(remote.data, status);
+    const localNewer = JSON.stringify(merged) !== JSON.stringify(remote.data);
+    status = merged; saveLocal();
+    if (localNewer) schedulePush(); else setSync("ok", "synchron");
+    if (JSON.stringify(status) !== before) render();
+  } catch (e) { setSync("err", e.message); }
+}
+
+function save(id, value, reason) {
+  const j = JOBS.find(x => x.id === id) || {};
+  status[id] = { s: value, t: Date.now(), c: j.company, ti: j.title, tr: j.track, l: j.location,
+                 ...(value === "passt nicht" && reason ? { r: reason } : {}) };
+  saveLocal(); render(); schedulePush();
+}
+
+// ---------- Anzeige
+function visible(j) {
+  const text = `${j.title} ${j.company} ${j.facts.join(" ")} ${j.about} ${j.pros.join(" ")}`.toLowerCase();
+  if (state.q && !text.includes(state.q)) return false;
+  if (state.track && j.track !== state.track) return false;
+  if (state.remote && !j.facts.some(f => f === "Remote" || f === "Hybrid")) return false;
+  if (state.fresh && isoDays(j.found) < -1) return false;
+  return true;
+}
+function sorter(a, b) {
+  if (state.sort === "deadline") {
+    const da = a.deadline && isoDays(a.deadline) >= 0 ? a.deadline : "9999", db = b.deadline && isoDays(b.deadline) >= 0 ? b.deadline : "9999";
+    return da.localeCompare(db) || b.score - a.score;
+  }
+  if (state.sort === "new") return b.found.localeCompare(a.found) || b.score - a.score;
+  return b.score - a.score;
+}
+function card(j) {
+  const s = st(j.id);
+  const sc = j.score >= 75 ? "s-hi" : j.score >= 55 ? "s-mid" : "s-lo";
+  let dl = "";
+  if (j.deadline) {
+    const d = isoDays(j.deadline);
+    dl = `<div class="deadline ${d < 0 ? "over" : d <= 7 ? "soon" : ""}">${d < 0 ? "Frist vorbei" : "Frist " + fmt(j.deadline)}${d >= 0 && d <= 7 ? " · noch " + d + " T." : ""}</div>`;
+  }
+  const btn = (to, label, cls = "") => `<button class="act ${cls}" data-to="${esc(to)}">${label}</button>`;
+  const actions = {
+    "neu": btn("interessant", "☆ Merken", "main") + btn("beworben", "Beworben") + btn("passt nicht", "Passt nicht"),
+    "interessant": btn("beworben", "✓ Beworben", "main") + btn("neu", "Zurück") + btn("passt nicht", "Passt nicht"),
+    "beworben": btn("Gespräch", "Gespräch", "main") + btn("Absage", "Absage"),
+    "Gespräch": btn("Absage", "Absage") + btn("beworben", "Zurück"),
+    "Absage": btn("neu", "Wieder öffnen"),
+    "passt nicht": btn("neu", "Wieder einblenden"),
+  }[s] || "";
+  const why = s === "passt nicht" && status[j.id] && status[j.id].r ? `<div class="why">Grund: ${esc(REASON_LABEL[status[j.id].r] || status[j.id].r)}</div>` : "";
+  const links = [`<a href="${esc(j.url)}" target="_blank" rel="noopener">Anzeige ↗</a>`];
+  if (j.website) links.push(`<a href="${esc(j.website)}" target="_blank" rel="noopener">Website ↗</a>`);
+  if (j.email) links.push(`<a href="mailto:${esc(j.email)}">${esc(j.email)}</a>`);
+  links.push(`<a href="${esc(j.search)}" target="_blank" rel="noopener">Karriereseite suchen ↗</a>`);
+  return `<article class="card" draggable="true" data-id="${esc(j.id)}">
+    <div class="top">
+      <div class="score ${sc}" title="Score">${j.score}</div>
+      <div class="head">
+        ${j.track ? `<span class="track" style="background:${tone(j.track)}">${esc(j.track)}</span>` : ""}
+        <a class="title" href="${esc(j.url)}" target="_blank" rel="noopener">${esc(j.title)}</a>
+        <div class="company">${esc(j.company)}${j.found === latest ? '<span class="new">NEU</span>' : ""}</div>
+      </div>
+    </div>
+    ${j.about ? `<p class="about">${esc(j.about)}</p>` : ""}
+    ${j.facts.length ? `<div class="facts">${j.facts.map(f => `<span>${esc(f)}</span>`).join("")}</div>` : ""}
+    ${j.pros.length || j.cons.length ? `<div class="chips">${j.pros.map(p => `<span class="chip pro">${esc(p)}</span>`).join("")}${j.cons.map(c => `<span class="chip con">${esc(c)}</span>`).join("")}</div>` : ""}
+    ${j.tasks.length ? `<ul class="tasks">${j.tasks.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}
+    ${dl}${why}
+    <div class="actions">${actions}<button class="act ghost" data-more>Details</button></div>
+    <div class="reasons"><span>Warum passt es nicht? (der Scan lernt daraus)</span>
+      ${REASONS.map(([k, l]) => `<button data-reason="${k}">${l}</button>`).join("")}<button data-cancel>Abbrechen</button></div>
+    <div class="details">
+      <b>Warum ${j.score} Punkte</b>
+      <ul>${j.reasons.map(r => `<li>${esc(r)}</li>`).join("")}</ul>
+      ${j.warnings.length ? `<div class="warn">${j.warnings.map(esc).join(" · ")}</div>` : ""}
+      <div>Gefunden ${fmt(j.found)}${j.published ? " · veröffentlicht " + fmt(j.published) : ""}</div>
+      <div class="links">${links.join("")}</div>
+    </div>
+  </article>`;
+}
+function render() {
+  if (!JOBS) { $("#board").innerHTML = `<section class="col"><div class="empty">Richte oben den Sync ein, dann erscheinen hier deine Jobs.</div></section>`; return; }
+  const jobs = JOBS.filter(visible).sort(sorter);
+  $("#board").innerHTML = COLS.map(c => {
+    const list = jobs.filter(j => st(j.id) === c.key);
+    const hidden = c.hidden && !state.showHidden;
+    return `<section class="col${hidden ? " hidden-col" : ""}" data-col="${esc(c.key)}">
+      <h2>${c.label} <b>${list.length}</b></h2>
+      ${list.length ? list.map(card).join("") : `<div class="empty">${c.key === "neu" ? "Keine Treffer für diese Filter" : "Hierher ziehen"}</div>`}
+    </section>`;
+  }).join("");
+}
+
+// ---------- Werkzeugleiste
+function init() {
+  latest = JOBS.reduce((a, j) => (j.found > a ? j.found : a), "");
+  tracks = [...new Set(JOBS.map(j => j.track).filter(Boolean))];
+  $("#tracks").innerHTML = `<button class="pill on" data-track="">Alle</button>` +
+    tracks.map(t => `<button class="pill" data-track="${esc(t)}">${esc(t.split(" (")[0])}</button>`).join("");
+  render();
+}
+$("#tracks").addEventListener("click", e => {
+  const b = e.target.closest("[data-track]"); if (!b) return;
+  state.track = b.dataset.track;
+  document.querySelectorAll("#tracks .pill").forEach(p => p.classList.toggle("on", p === b));
+  render();
+});
+$("#q").addEventListener("input", e => { state.q = e.target.value.trim().toLowerCase(); render(); });
+$("#sort").addEventListener("change", e => { state.sort = e.target.value; render(); });
+for (const id of ["remote", "fresh", "showHidden"]) {
+  $("#" + id).addEventListener("click", e => { state[id] = !state[id]; e.target.classList.toggle("on", state[id]); render(); });
+}
+
+// ---------- Karten: Buttons, Grund, Drag & Drop
+$("#board").addEventListener("click", e => {
+  const c = e.target.closest(".card"); if (!c) return;
+  if (e.target.closest("[data-more]")) { c.classList.toggle("open"); e.target.textContent = c.classList.contains("open") ? "Weniger" : "Details"; return; }
+  if (e.target.closest("[data-cancel]")) { c.classList.remove("asking"); return; }
+  const r = e.target.closest("[data-reason]"); if (r) { save(c.dataset.id, "passt nicht", r.dataset.reason); return; }
+  const b = e.target.closest("[data-to]"); if (!b) return;
+  if (b.dataset.to === "passt nicht") { c.classList.add("asking"); return; }
+  save(c.dataset.id, b.dataset.to);
+});
+let dragId = null;
+$("#board").addEventListener("dragstart", e => { const c = e.target.closest(".card"); if (!c) return; dragId = c.dataset.id; c.classList.add("dragging"); });
+$("#board").addEventListener("dragend", e => { e.target.closest?.(".card")?.classList.remove("dragging"); document.querySelectorAll(".col.drop").forEach(c => c.classList.remove("drop")); });
+$("#board").addEventListener("dragover", e => { const col = e.target.closest(".col"); if (!col || !dragId) return; e.preventDefault();
+  document.querySelectorAll(".col.drop").forEach(c => c !== col && c.classList.remove("drop")); col.classList.add("drop"); });
+$("#board").addEventListener("drop", e => { const col = e.target.closest(".col"); if (!col || !dragId) return; e.preventDefault(); save(dragId, col.dataset.col, col.dataset.col === "passt nicht" ? "sonstiges" : ""); dragId = null; });
+
+// ---------- Sync einrichten
+function showSetup(on) {
+  $("#setup").classList.toggle("show", on);
+  if (on) { $("#repo").value = cfg ? cfg.repo : (localStorage.getItem("jobsuche-repo") || ""); $("#token").value = ""; $("#setupMsg").textContent = ""; }
+}
+$("#gear").addEventListener("click", () => showSetup(!$("#setup").classList.contains("show")));
+$("#closeSetup").addEventListener("click", () => showSetup(false));
+$("#disconnect").addEventListener("click", () => { localStorage.removeItem(CFG); cfg = null; setSync("", "nur auf diesem Gerät"); $("#gear").textContent = "Sync einrichten"; showSetup(false); });
+$("#connect").addEventListener("click", async () => {
+  const repo = $("#repo").value.trim().replace(/^https:\/\/github.com\//, "").replace(/\/$/, "");
+  const token = $("#token").value.trim() || (cfg && cfg.token);
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || !token) { $("#setupMsg").textContent = "Bitte Repository (name/repo) und Schlüssel eintragen."; return; }
+  const old = cfg; cfg = { repo, token };
+  try {
+    const r = await gh("");
+    if (r.status === 404) throw new Error("Repository nicht gefunden – Name oder Schlüssel-Zugriff prüfen");
+    localStorage.setItem(CFG, JSON.stringify(cfg)); localStorage.setItem("jobsuche-repo", repo);
+    $("#gear").textContent = "Sync"; showSetup(false); await pull();
+  } catch (e) { cfg = old; $("#setupMsg").textContent = e.message; }
+});
+
+if (cfg) $("#gear").textContent = "Sync";
+if (JOBS) init(); else { render(); if (!cfg) showSetup(true); }
+pull();
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") pull(); });
+</script>
+</body>
+</html>
