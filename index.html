@@ -82,6 +82,7 @@ select.pill { appearance: none; padding-right: 26px;
 .reasons button { border: 1px solid #e6c9cc; background: var(--card); border-radius: 999px; padding: 3px 10px; font-size: 12px; }
 .reasons button:hover { border-color: var(--burgundy); }
 .why { font-size: 11.5px; color: var(--burgundy); margin-top: 6px; }
+.apply { margin-top: 10px; }
 
 /* Handy: Ziehen mit dem Finger + Verschieben-Menü */
 .card { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
@@ -378,6 +379,7 @@ function card(j) {
       ${j.warnings.length ? `<div class="warn">${j.warnings.map(esc).join(" · ")}</div>` : ""}
       <div>Gefunden ${fmt(j.found)}${j.published ? " · veröffentlicht " + fmt(j.published) : ""}</div>
       <div class="links">${links.join("")}</div>
+      <button class="act main apply" data-apply>✎ Bewerbung vorbereiten</button>
     </div>
   </article>`;
 }
@@ -418,6 +420,13 @@ for (const id of ["remote", "hybrid", "fresh", "showHidden"]) {
 $("#board").addEventListener("click", e => {
   const c = e.target.closest(".card"); if (!c) return;
   if (e.target.closest("[data-more]")) { c.classList.toggle("open"); e.target.textContent = c.classList.contains("open") ? "Weniger" : "Details"; return; }
+  if (e.target.closest("[data-apply]")) {
+    const j = JOBS.find(x => x.id === c.dataset.id);
+    const text = `Bereite meine Bewerbung vor: „${j.title}“ bei ${j.company} (${j.url}) – ID ${j.id}`;
+    const done = () => { e.target.textContent = "✓ Kopiert – in Claude einfügen"; setTimeout(() => e.target.textContent = "✎ Bewerbung vorbereiten", 2500); };
+    (navigator.clipboard?.writeText(text) || Promise.reject()).then(done, () => { prompt("Kopieren und in Claude einfügen:", text); });
+    return;
+  }
   if (e.target.closest("[data-cancel]")) { c.classList.remove("asking"); return; }
   const r = e.target.closest("[data-reason]"); if (r) { save(c.dataset.id, "passt nicht", r.dataset.reason); return; }
   const b = e.target.closest("[data-to]"); if (!b) return;
