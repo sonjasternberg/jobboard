@@ -169,7 +169,8 @@ select.pill { appearance: none; padding-right: 26px;
     <option value="deadline">nach Frist</option>
     <option value="new">neueste zuerst</option>
   </select>
-  <button class="pill" id="remote">Remote/Hybrid</button>
+  <button class="pill" id="remote">Remote</button>
+  <button class="pill" id="hybrid">Hybrid</button>
   <button class="pill" id="fresh">Neu seit gestern</button>
   <button class="pill" id="showHidden">Ausgeblendete zeigen</button>
 </div>
@@ -190,7 +191,7 @@ const REASONS = [["technisch", "Zu technisch"], ["senior", "Zu senior"], ["thema
 const REASON_LABEL = Object.fromEntries(REASONS);
 const TRACK_TONES = ["#e5eef6", "#f4e4e5", "#ece2d3", "#e4ece2", "#ece6f1", "#f6e7dc"];
 const KEY = "jobsuche-status", CFG = "jobsuche-sync";
-const state = { q: "", track: "", sort: "score", remote: false, fresh: false, showHidden: false };
+const state = { q: "", track: "", sort: "score", remote: false, hybrid: false, fresh: false, showHidden: false };
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -296,7 +297,11 @@ function visible(j) {
   const text = `${j.title} ${j.company} ${j.facts.join(" ")} ${j.about} ${j.pros.join(" ")}`.toLowerCase();
   if (state.q && !text.includes(state.q)) return false;
   if (state.track && j.track !== state.track) return false;
-  if (state.remote && !j.facts.some(f => f === "Remote" || f === "Hybrid")) return false;
+  // Remote und Hybrid getrennt; sind beide an, reicht eins von beiden
+  if (state.remote || state.hybrid) {
+    const ok = (state.remote && j.facts.includes("Remote")) || (state.hybrid && j.facts.includes("Hybrid"));
+    if (!ok) return false;
+  }
   if (state.fresh && isoDays(j.found) < -1) return false;
   return true;
 }
@@ -385,7 +390,7 @@ $("#tracks").addEventListener("click", e => {
 });
 $("#q").addEventListener("input", e => { state.q = e.target.value.trim().toLowerCase(); render(); });
 $("#sort").addEventListener("change", e => { state.sort = e.target.value; render(); });
-for (const id of ["remote", "fresh", "showHidden"]) {
+for (const id of ["remote", "hybrid", "fresh", "showHidden"]) {
   $("#" + id).addEventListener("click", e => { state[id] = !state[id]; e.target.classList.toggle("on", state[id]); render(); });
 }
 
