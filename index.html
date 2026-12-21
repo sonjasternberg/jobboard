@@ -36,7 +36,8 @@ h1 span { color: var(--burgundy); }
 /* Werkzeugleiste */
 .bar { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 92%, transparent);
   backdrop-filter: blur(8px); padding: 10px 24px 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
-  border-bottom: 1px solid var(--line); }
+  border-bottom: 1px solid var(--line); transition: transform .25s ease; }
+.bar.away { transform: translateY(-110%); }
 .search { flex: 1 1 220px; max-width: 340px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 999px;
   background: var(--card); font: inherit; outline: none; }
 .search:focus { border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-soft); }
@@ -81,6 +82,15 @@ select.pill { appearance: none; padding-right: 26px;
 .reasons button { border: 1px solid #e6c9cc; background: var(--card); border-radius: 999px; padding: 3px 10px; font-size: 12px; }
 .reasons button:hover { border-color: var(--burgundy); }
 .why { font-size: 11.5px; color: var(--burgundy); margin-top: 6px; }
+
+/* Handy: Ziehen mit dem Finger + Verschieben-Menü */
+.card { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.card.lifting { transform: scale(.98); transition: transform .15s; }
+.drag-ghost { position: fixed; z-index: 50; pointer-events: none; opacity: .92; transform: rotate(2deg) scale(.96);
+  box-shadow: 0 12px 30px rgba(60,40,30,.22); margin: 0; }
+body.touch-drag { overflow: hidden; }
+.move { position: relative; }
+.move select { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; font-size: 16px; }
 
 /* Karte */
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
@@ -132,8 +142,14 @@ select.pill { appearance: none; padding-right: 26px;
 
 @media (max-width: 640px) {
   header, .bar { padding-left: 14px; padding-right: 14px; }
+  header { padding-top: 14px; }
+  .sync { margin-left: 0; width: 100%; }
+  .bar { position: sticky; flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .bar::-webkit-scrollbar, .tracks::-webkit-scrollbar { display: none; }
+  .tracks { flex-wrap: nowrap; }
+  .search { flex: 0 0 170px; max-width: none; }
+  .setup { margin: 4px 14px 10px; }
   .board { padding: 12px 14px 32px; }
-  .search { max-width: none; }
 }
 </style>
 </head>
@@ -349,7 +365,11 @@ function card(j) {
     ${j.pros.length || j.cons.length ? `<div class="chips">${j.pros.map(p => `<span class="chip pro">${esc(p)}</span>`).join("")}${j.cons.map(c => `<span class="chip con">${esc(c)}</span>`).join("")}</div>` : ""}
     ${j.tasks.length ? `<ul class="tasks">${j.tasks.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}
     ${dl}${why}
-    <div class="actions">${actions}<button class="act ghost" data-more>Details</button></div>
+    <div class="actions">${actions}
+      <span class="act move">Verschieben ▾<select data-move aria-label="Verschieben nach">
+        <option value="">Verschieben nach …</option>${COLS.filter(c => c.key !== s).map(c => `<option value="${esc(c.key)}">${c.label}</option>`).join("")}
+      </select></span>
+      <button class="act ghost" data-more>Details</button></div>
     <div class="reasons"><span>Warum passt es nicht? (der Scan lernt daraus)</span>
       ${REASONS.map(([k, l]) => `<button data-reason="${k}">${l}</button>`).join("")}<button data-cancel>Abbrechen</button></div>
     <div class="details">
@@ -404,6 +424,71 @@ $("#board").addEventListener("click", e => {
   if (b.dataset.to === "passt nicht") { c.classList.add("asking"); return; }
   save(c.dataset.id, b.dataset.to);
 });
+$("#board").addEventListener("change", e => {
+  const sel = e.target.closest("[data-move]"); if (!sel || !sel.value) return;
+  const c = sel.closest(".card");
+  if (sel.value === "passt nicht") { c.classList.add("asking"); sel.value = ""; return; }
+  save(c.dataset.id, sel.value);
+});
+
+// Ziehen mit dem Finger: kurz gedrückt halten, dann bewegen
+let touch = null;
+const colAt = (x, y) => document.elementFromPoint(x, y)?.closest(".col");
+function endTouch(drop) {
+  if (!touch) return;
+  clearTimeout(touch.timer); clearInterval(touch.scroll);
+  touch.card.classList.remove("lifting", "dragging");
+  touch.ghost?.remove(); document.body.classList.remove("touch-drag");
+  document.querySelectorAll(".col.drop").forEach(c => c.classList.remove("drop"));
+  const t = touch; touch = null;
+  if (drop && t.ghost) {
+    const col = colAt(t.x, t.y);
+    if (col && col.dataset.col !== st(t.card.dataset.id)) {
+      if (col.dataset.col === "passt nicht") { t.card.classList.add("asking"); t.card.scrollIntoView({ block: "nearest" }); }
+      else save(t.card.dataset.id, col.dataset.col);
+    }
+  }
+}
+$("#board").addEventListener("touchstart", e => {
+  const c = e.target.closest(".card");
+  if (!c || e.touches.length > 1 || e.target.closest("a, button, select, .reasons")) return;
+  const p = e.touches[0];
+  touch = { card: c, x: p.clientX, y: p.clientY, sx: p.clientX, sy: p.clientY };
+  touch.timer = setTimeout(() => {
+    if (!touch) return;
+    const r = c.getBoundingClientRect();
+    const g = c.cloneNode(true); g.classList.add("drag-ghost");
+    Object.assign(g.style, { width: r.width + "px", left: r.left + "px", top: r.top + "px" });
+    touch.ox = touch.x - r.left; touch.oy = touch.y - r.top; touch.ghost = g;
+    document.body.appendChild(g); document.body.classList.add("touch-drag");
+    c.classList.add("dragging"); navigator.vibrate?.(15);
+    // am Rand mitscrollen
+    touch.scroll = setInterval(() => {
+      if (!touch) return;
+      const b = $("#board"), w = window.innerWidth, h = window.innerHeight;
+      if (touch.x < 40) b.scrollLeft -= 14; else if (touch.x > w - 40) b.scrollLeft += 14;
+      if (touch.y < 70) window.scrollBy(0, -12); else if (touch.y > h - 60) window.scrollBy(0, 12);
+    }, 16);
+  }, 350);
+  c.classList.add("lifting");
+}, { passive: true });
+document.addEventListener("touchmove", e => {
+  if (!touch) return;
+  const p = e.touches[0]; touch.x = p.clientX; touch.y = p.clientY;
+  if (!touch.ghost) {  // noch nicht angehoben: normal scrollen lassen
+    if (Math.hypot(touch.x - touch.sx, touch.y - touch.sy) > 10) endTouch(false);
+    return;
+  }
+  e.preventDefault();
+  touch.ghost.style.left = touch.x - touch.ox + "px"; touch.ghost.style.top = touch.y - touch.oy + "px";
+  const col = colAt(touch.x, touch.y);
+  document.querySelectorAll(".col.drop").forEach(c => c !== col && c.classList.remove("drop"));
+  col?.classList.add("drop");
+}, { passive: false });
+document.addEventListener("touchend", () => endTouch(true));
+document.addEventListener("touchcancel", () => endTouch(false));
+document.addEventListener("contextmenu", e => { if (touch?.ghost) e.preventDefault(); });
+
 let dragId = null;
 $("#board").addEventListener("dragstart", e => { const c = e.target.closest(".card"); if (!c) return; dragId = c.dataset.id; c.classList.add("dragging"); });
 $("#board").addEventListener("dragend", e => { e.target.closest?.(".card")?.classList.remove("dragging"); document.querySelectorAll(".col.drop").forEach(c => c.classList.remove("drop")); });
@@ -431,6 +516,16 @@ $("#connect").addEventListener("click", async () => {
     $("#gear").textContent = "Sync"; showSetup(false); await pull();
   } catch (e) { cfg = old; $("#setupMsg").textContent = e.message; }
 });
+
+// Filterleiste beim Runterscrollen ausblenden, beim Hochscrollen wieder zeigen
+let lastY = window.scrollY;
+window.addEventListener("scroll", () => {
+  const y = window.scrollY, bar = $(".bar");
+  if (touch?.ghost || bar.contains(document.activeElement)) { lastY = y; return; }
+  if (y > lastY + 8 && y > 160) bar.classList.add("away");
+  else if (y < lastY - 8 || y < 160) bar.classList.remove("away");
+  if (Math.abs(y - lastY) > 8) lastY = y;
+}, { passive: true });
 
 if (cfg) $("#gear").textContent = "Sync";
 if (JOBS) init(); else { render(); if (!cfg) showSetup(true); }
